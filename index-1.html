@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>نظام إدارة محل البضائع - احترافي</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Cairo',sans-serif;background:#f0f2f5;direction:rtl;color:#333;}
+header{background:#0f172a;color:white;padding:16px;text-align:center;font-size:22px;font-weight:700;}
+.container{max-width:1200px;margin:20px auto;padding:0 15px;}
+.login-box{max-width:400px;margin:150px auto;background:white;padding:25px;border-radius:12px;box-shadow:0 10px 25px rgba(0,0,0,.08);}
+input,select{width:100%;padding:11px;margin:6px 0;border-radius:8px;border:1px solid #ddd;font-size:14px;}
+input:focus,select:focus{outline:none;border-color:#2563eb;}
+button{padding:12px 18px;border:none;border-radius:8px;cursor:pointer;font-size:15px;font-weight:600;}
+.btn-primary{background:#2563eb;color:white;}
+.btn-primary:hover{opacity:.9}
+.btn-danger{background:#ef4444;color:white;}
+.btn-edit{background:#f59e0b;color:white;}
+.card{background:white;border-radius:12px;padding:20px;box-shadow:0 5px 15px rgba(0,0,0,.08);margin-bottom:20px;}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px;}
+.cards-container{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px;margin-top:20px;}
+.product-card{border-radius:10px;padding:15px;position:relative;box-shadow:0 5px 15px rgba(0,0,0,.1);transition:0.3s;}
+.product-card.low{background:#fde68a;}
+.product-card.out{background:#fecaca;}
+.product-card h4{margin-bottom:5px;font-weight:700;}
+.stats{display:flex;gap:20px;flex-wrap:wrap;margin-bottom:15px;}
+.stats div{background:white;padding:15px;border-radius:12px;box-shadow:0 5px 15px rgba(0,0,0,.08);flex:1;text-align:center;}
+.stats div h3{margin:0;font-size:18px;color:#2563eb;}
+.stats div p{margin:5px 0 0;font-size:14px;color:#333;}
+.search-box{max-width:300px;margin-left:auto;margin-bottom:10px;}
+@media(max-width:600px){.form-grid{grid-template-columns:1fr}.cards-container{grid-template-columns:1fr}}
+.hide{display:none;}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="container login-box" id="loginBox">
+<h3 style="text-align:center">🔐 دخول النظام</h3>
+<label>كود الدخول</label>
+<input type="password" id="code" placeholder="أدخل كود الدخول">
+<button class="btn-primary" style="width:100%;margin-top:10px;" onclick="login()">دخول</button>
+</div>
+
+<!-- SYSTEM -->
+<div id="system" class="hide">
+<header>نظام إدارة محل البضائع</header>
+
+<div class="container">
+
+<!-- Dashboard -->
+<div class="stats">
+    <div>
+        <h3 id="totalProducts">0</h3>
+        <p>إجمالي المنتجات</p>
+    </div>
+    <div>
+        <h3 id="totalQty">0</h3>
+        <p>إجمالي الكمية</p>
+    </div>
+    <div>
+        <h3 id="totalProfit">0</h3>
+        <p>إجمالي الربح</p>
+    </div>
+</div>
+
+<!-- FORM -->
+<div class="card">
+<h3>إضافة / تعديل منتج</h3>
+<div class="form-grid">
+    <div>
+        <label>اسم المنتج</label>
+        <input id="productName">
+    </div>
+    <div>
+        <label>التصنيف</label>
+        <select id="productCategory">
+            <option value="عام">عام</option>
+            <option value="أكل">أكل</option>
+            <option value="شراب">شراب</option>
+            <option value="أدوات">أدوات</option>
+        </select>
+    </div>
+    <div>
+        <label>الكمية</label>
+        <input id="productQty" type="number">
+    </div>
+    <div>
+        <label>سعر الشراء</label>
+        <input id="productCost" type="number" step="0.01">
+    </div>
+    <div>
+        <label>سعر البيع</label>
+        <input id="productPrice" type="number" step="0.01">
+    </div>
+    <div>
+        <label>ملاحظات</label>
+        <input id="productNote">
+    </div>
+</div>
+<br>
+<button class="btn-primary" onclick="saveProduct()">حفظ المنتج</button>
+</div>
+
+<!-- Search & Cards -->
+<div class="card">
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+    <input class="search-box" id="search" placeholder="بحث..." onkeyup="searchProducts()">
+    <div>
+        <button class="btn-primary" onclick="exportExcel()">📤 تصدير Excel</button>
+        <button class="btn-danger" onclick="logout()">🚪 خروج</button>
+    </div>
+</div>
+
+<div class="cards-container" id="cardsContainer"></div>
+</div>
+
+</div>
+</div>
+
+<script>
+// ====== حماية بكود دخول ======
+const ACCESS_CODE="67687245";
+let products=JSON.parse(localStorage.getItem("products"))||[];
+let editIndex=null;
+
+function login(){
+    if(code.value===ACCESS_CODE){
+        localStorage.setItem("logged","1");
+        loginBox.classList.add("hide");
+        system.classList.remove("hide");
+        render();
+    }else alert("كود الدخول غير صحيح");
+}
+if(localStorage.getItem("logged")){
+    loginBox.classList.add("hide");
+    system.classList.remove("hide");
+}
+
+// ====== وظائف إدارة المنتجات بالكروت ======
+function saveProduct(){
+    let name=productName.value.trim();
+    let category=productCategory.value;
+    let qty=parseInt(productQty.value);
+    let cost=parseFloat(productCost.value);
+    let price=parseFloat(productPrice.value);
+    let note=productNote.value.trim();
+
+    if(!name||!qty||!cost||!price){
+        alert("الرجاء إدخال الاسم، الكمية، سعر الشراء وسعر البيع");
+        return;
+    }
+
+    let product={name,category,qty,cost,price,note};
+    if(editIndex==null) products.push(product);
+    else { products[editIndex]=product; editIndex=null; }
+
+    localStorage.setItem("products",JSON.stringify(products));
+    clearForm();
+    render();
+}
+
+function render(){
+    let container=document.getElementById("cardsContainer");
+    container.innerHTML="";
+    let totalProducts=products.length;
+    let totalQty=0;
+    let totalProfit=0;
+
+    products.forEach((p,i)=>{
+        let profit=(p.price-p.cost)*p.qty;
+        totalQty+=p.qty;
+        totalProfit+=profit;
+        let cardClass="";
+        if(p.qty<=0) cardClass="out";
+        else if(p.qty<=5) cardClass="low";
+        container.innerHTML+=`
+        <div class="product-card ${cardClass}">
+            <h4>${p.name}</h4>
+            <p>التصنيف: ${p.category}</p>
+            <p>الكمية: ${p.qty} ${p.qty<=5?'<span class="low-stock">كمية منخفضة</span>':''}</p>
+            <p>سعر الشراء: ${p.cost.toFixed(2)}</p>
+            <p>سعر البيع: ${p.price.toFixed(2)}</p>
+            <p>الربح: ${profit.toFixed(2)}</p>
+            <p>ملاحظات: ${p.note}</p>
+            <button class="btn-edit" onclick="editProduct(${i})">✏ تعديل</button>
+            <button class="btn-danger" onclick="deleteProduct(${i})">🗑 حذف</button>
+        </div>`;
+    });
+
+    document.getElementById("totalProducts").innerText=totalProducts;
+    document.getElementById("totalQty").innerText=totalQty;
+    document.getElementById("totalProfit").innerText=totalProfit.toFixed(2);
+}
+
+function editProduct(i){
+    let p=products[i];
+    productName.value=p.name;
+    productCategory.value=p.category;
+    productQty.value=p.qty;
+    productCost.value=p.cost;
+    productPrice.value=p.price;
+    productNote.value=p.note;
+    editIndex=i;
+    window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function deleteProduct(i){
+    if(confirm("هل تريد حذف المنتج؟")){
+        products.splice(i,1);
+        localStorage.setItem("products",JSON.stringify(products));
+        render();
+    }
+}
+
+function searchProducts(){
+    let val=search.value.toLowerCase();
+    document.querySelectorAll('.product-card').forEach(card=>{
+        card.style.display=card.innerText.toLowerCase().includes(val)?"block":"none";
+    });
+}
+
+function clearForm(){
+    productName.value="";
+    productCategory.value="عام";
+    productQty.value="";
+    productCost.value="";
+    productPrice.value="";
+    productNote.value="";
+    editIndex=null;
+}
+
+function exportExcel(){
+    let csv="الاسم,التصنيف,الكمية,سعر الشراء,سعر البيع,الربح,ملاحظات\n";
+    products.forEach(p=>{
+        let profit=(p.price-p.cost)*p.qty;
+        csv+=`${p.name},${p.category},${p.qty},${p.cost},${p.price},${profit},${p.note}\n`;
+    });
+    let a=document.createElement("a");
+    a.href="data:text/csv;charset=utf-8,"+encodeURI(csv);
+    a.download="products.csv";
+    a.click();
+}
+
+function logout(){
+    localStorage.removeItem("logged");
+    location.reload();
+}
+</script>
+
+</body>
+</html>
